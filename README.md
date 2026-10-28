@@ -2,7 +2,7 @@
 
 **GRO**up-by-group ph**O**tometry **O**f mo**V**ing obj**E**cts
 
-> **Use of AI disclaimer**
+> **Disclaimer in the use of agentic AI**
 >
 > The development of this software made use of agentic AI (Claude - Opus 5.5 by Anthropic). The authors
 > defined the scientific problem and designed the methodological framework of the pipeline: implanting a
