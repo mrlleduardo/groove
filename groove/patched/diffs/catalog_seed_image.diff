@@ -1,0 +1,144 @@
+--- a/mirage/seed_image/catalog_seed_image.py (Mirage 2.5.0, commit e00895f)
++++ b/mirage/seed_image/catalog_seed_image.py (GROOVE)
+@@ -79,7 +79,8 @@
+ WFEGROUP_OPTIONS = np.arange(5)
+ 
+ 
+-classdir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../'))
++# installed mirage package folder (this altered file is loaded from groove/patched/, see groove/overlay.py)
++classdir = os.path.dirname(os.path.abspath(mirage.__file__))
+ log_config_file = os.path.join(classdir, 'logging', LOG_CONFIG_FILENAME)
+ logging_functions.create_logger(log_config_file, STANDARD_LOGFILE_NAME)
+ 
+@@ -148,13 +149,21 @@
+         self.timer = Timer()
+ 
+     @logging_functions.log_fail
+-    def make_seed(self):
++    def make_seed(self, gwcs_dir='/arc/projects/jwst-tnos/gWCS/shortwave'):
+         """MAIN FUNCTION"""
+ 
+         # Read in input parameters and quality check
+         self.seed_files = []
+         self.readParameterFile()
+ 
++        ################# added for wcs alignment correction #####################
++        # one gWCS per exposure: files split per integration (..._int2_uncal.fits) use the exposure's gWCS
++        exposure_file = re.sub(r'_int\d+_uncal\.fits$', '_uncal.fits', os.path.basename(self.params['Output']['file']))
++        gwcs_filename = exposure_file.replace('uncal.fits', 'tweakreg_gwcs.asdf')
++        self.read_gwcs(f'{gwcs_dir}/{gwcs_filename}')
++        print(f'{gwcs_dir}/{gwcs_filename}')
++        ######################################################################################  
++
+         # Get the log caught up on what's already happened
+         self.logger.info('\n\nRunning catalog_seed_image..\n')
+         self.logger.info('Reading parameter file: {}\n'.format(self.paramfile))
+@@ -297,12 +306,17 @@
+         # For WFSS simulations, use the PSF libraries with the appropriate CLEAR element
+         self.prepare_psf_entries()
+ 
++        ################# added: PSF library made for the observation date #####################
++        # observation date in the PSF library file names (groove.psf_library)
++        psf_obs_date = '{}T{}'.format(self.params['Output']['date_obs'], self.params['Output']['time_obs']).replace(':', '-')
++        ##########################################################################################
++
+         if not self.expand_catalog_for_segments:
+             self.psf_library = get_gridded_psf_library(
+                 self.params['Inst']['instrument'], self.detector, self.psf_filter, self.psf_pupil,
+                 self.params['simSignals']['psfwfe'],
+                 self.params['simSignals']['psfwfegroup'],
+-                self.params['simSignals']['psfpath'])
++                self.params['simSignals']['psfpath'], obs_date=psf_obs_date)
+             self.psf_library_core_y_dim, self.psf_library_core_x_dim = self.psf_library.data.shape[-2:]
+ 
+             # Versions of photutils prior to 1.10.0 use an integer for the oversampling factor, while
+@@ -342,7 +356,8 @@
+                                            self.psf_filter, self.psf_pupil,
+                                            self.params['simSignals']['psfwfe'],
+                                            self.params['simSignals']['psfwfegroup'],
+-                                           os.path.join(self.params['simSignals']['psfpath'], 'psf_wings'))
++                                           os.path.join(self.params['simSignals']['psfpath'], 'psf_wings'),
++                                           obs_date=psf_obs_date)
+ 
+             # Read in the file that defines PSF array sizes based on magnitude
+             self.psf_wing_sizes = ascii.read(self.params['simSignals']['psf_wing_threshold_file'])
+@@ -3811,24 +3826,20 @@
+         pixely : float
+             Y coordinate value in the aperture corresponding to the input location
+         """
+-        if not self.use_intermediate_aperture:
+-            loc_v2, loc_v3 = pysiaf.utils.rotations.getv2v3(self.attitude_matrix, ra, dec)
+-        else:
+-            loc_v2, loc_v3 = pysiaf.utils.rotations.getv2v3(self.intermediate_attitude_matrix, ra, dec)
++        pixelx, pixely = self.gwcs.invert(ra, dec)
++        return pixelx, pixely
+ 
+-        if self.coord_transform is not None:
+-            # Use the distortion reference file to translate from V2, V3 to RA, Dec
+-            pixelx, pixely = self.coord_transform.inverse(loc_v2, loc_v3)
+-            pixelx -= self.subarray_bounds[0]
+-            pixely -= self.subarray_bounds[1]
+-        else:
+-            self.logger.debug('SIAF: using {} to transform from tel to sci'.format(self.siaf.AperName))
+-            pixelx, pixely = self.siaf.tel_to_sci(loc_v2, loc_v3)
+-            # Subtract 1 from SAIF-derived results since SIAF works in a 1-indexed coord system
+-            pixelx -= 1
+-            pixely -= 1
+ 
+-        return pixelx, pixely
++    def read_gwcs(self, filename):
++        """Read in the gWCS from an asdf file
++
++        Parameters
++        ----------
++        filename : str
++            Name of an asdf file that contains a gwcs object
++        """
++        model = asdf.open(filename)
++        self.gwcs = model.tree['wcs']
+ 
+     def object_separation(self, radec1, radec2, wcs):
+         """
+@@ -3860,9 +3871,10 @@
+         return sepra, sepdec
+ 
+     def XYToRADec(self, pixelx, pixely):
+-        """Translate a given x, y location on the detector to RA, Dec. If a
+-        distortion reference file is provided, use that. Otherwise fall back to
+-        using pysiaf.
++        """Translate a given x, y location on the detector to RA, Dec using a gWCS
++        object. We assume that the pixel coordinates are in a 0-indexed coordinate
++        system. (i.e. NOT the 1-indexed system that is present in fits file header
++        keywords)
+ 
+         Parameters:
+         -----------
+@@ -3886,26 +3898,13 @@
+         dec_str : str
+             Declination value in DD:MM:SS
+         """
+-        if self.coord_transform is not None:
+-            pixelx += self.subarray_bounds[0]
+-            pixely += self.subarray_bounds[1]
+-            loc_v2, loc_v3 = self.coord_transform(pixelx, pixely)
+-        else:
+-            # Use SIAF to do the calculations if the distortion reffile is
+-            # not present. In this case, add 1 to the input pixel values
+-            # since SIAF works in a 1-indexed coordinate system.
+-            loc_v2, loc_v3 = self.siaf.sci_to_tel(pixelx + 1, pixely + 1)
+-
+-        if not self.use_intermediate_aperture:
+-            ra, dec = pysiaf.utils.rotations.pointing(self.attitude_matrix, loc_v2, loc_v3)
+-        else:
+-            ra, dec = pysiaf.utils.rotations.pointing(self.intermediate_attitude_matrix, loc_v2, loc_v3)
++        ra, dec = self.gwcs(pixelx, pixely)
+ 
+         # Translate the RA/Dec floats to strings
+         ra_str, dec_str = self.makePos(ra, dec)
+ 
+         return ra, dec, ra_str, dec_str
+-
++    
+     def readGalaxyFile(self, filename):
+         # Read in the galaxy source list
+         try:

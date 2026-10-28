@@ -1,0 +1,12 @@
+# outputs (groove/config.py: GROOVE_OUTPUT_DIR)
+output/
+
+# data: the uncal files are downloaded from MAST (examples/README.md)
+*.fits
+
+# logs and caches
+mirage_latest.log
+__pycache__/
+.ipynb_checkpoints/
+*.egg-info/
+build/

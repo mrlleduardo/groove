@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "groove"
+version = "0.1.0"
+description = "GROup-by-group phOtometry Of moVing objEcts: up-the-ramp photometry of moving targets in JWST NIRCam data"
+readme = "README.md"
+requires-python = ">=3.12"
+# Mirage 2.5.0 is installed separately, without its dependencies (see README.md):
+#   pip install --no-deps git+https://github.com/spacetelescope/mirage.git@e00895ff8bc17d6fee3789df88a3770807ec696d
+# GROOVE loads modified copies of three Mirage/jwst files (groove/patched/), so these versions must match.
+dependencies = [
+    "jwst==3.0.0",
+    "stpsf==2.2.0",
+    "asdf",
+    "astropy",
+    "astroquery",
+    "corner",
+    "emcee",
+    "gwcs",
+    "h5py",
+    "lxml",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "photutils",
+    "pysiaf",
+    "pyyaml",
+    "scipy",
+    "synphot",
+    "threadpoolctl",
+    "tqdm",
+]
+
+[tool.setuptools]
+packages = ["groove"]
+
+[tool.setuptools.package-data]
+groove = ["patched/**/*"]

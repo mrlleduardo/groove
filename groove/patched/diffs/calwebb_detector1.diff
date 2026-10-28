@@ -1,0 +1,58 @@
+--- a/jwst/pipeline/calwebb_detector1.py (jwst 3.0.0)
++++ b/jwst/pipeline/calwebb_detector1.py (GROOVE)
+@@ -1,6 +1,8 @@
+ #!/usr/bin/env python
+ import logging
+ 
++from stdatamodels.jwst import datamodels
++
+ from jwst.charge_migration import charge_migration_step
+ from jwst.clean_flicker_noise import clean_flicker_noise_step
+ from jwst.dark_current import dark_current_step
+@@ -71,7 +73,7 @@
+     }
+ 
+     # start the actual processing
+-    def process(self, input_data):
++    def process(self, input_data, fake=None):
+         """
+         Run the Detector1 pipeline on the input data.
+ 
+@@ -79,6 +81,9 @@
+         ----------
+         input_data : str or `~stdatamodels.jwst.datamodels.RampModel`
+             The input data to process.
++        fake : str or `~stdatamodels.jwst.datamodels.RampModel`, optional
++            Linear ramp of fake sources (e.g. Mirage frame_to_ramp output), added to the
++            Near-IR data right after the linearity step.
+ 
+         Returns
+         -------
+@@ -89,6 +94,8 @@
+ 
+         # open the input data as a RampModel
+         input_data = self.prepare_output(input_data, open_as_ramp=True)
++        if fake is not None:
++            fake = datamodels.RampModel(fake)
+ 
+         # propagate output_dir to steps that might need it
+         self.dark_current.output_dir = self.output_dir
+@@ -130,6 +137,8 @@
+             input_data = self.superbias.run(input_data)
+             input_data = self.refpix.run(input_data)
+             input_data = self.linearity.run(input_data)
++            if fake is not None:
++                input_data.data += fake.data   ###add fake sources
+             input_data = self.dark_current.run(input_data)
+ 
+         # apply the charge_migration step
+@@ -150,6 +159,9 @@
+         # save the corrected ramp data, if requested
+         if self.save_calibrated_ramp:
+             self.save_model(input_data, "ramp")
++        # keep a copy of the corrected ramp in memory, if requested (pipeline.keep_calibrated_ramp = True)
++        if getattr(self, "keep_calibrated_ramp", False):
++            self.calibrated_ramp = input_data.copy()
+ 
+         # apply the ramp_fit step
+         # This explicit test on self.ramp_fit.skip is a temporary workaround
