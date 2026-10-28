@@ -27,8 +27,10 @@ object's.
 For one exposure (`*_uncal.fits`) and the Horizons ephemeris of the real target:
 
 1. **Fake target.** An ephemeris for a fake target is written. It is offset from the real target
-   (e.g. 1.2″ in RA and Dec) and moves at `vel_ra_mult ×` and `vel_dec_mult ×` the real target's
-   RA/Dec rate. Its magnitude is the real target's Horizons APmag + `dmag`.
+   (e.g. 1.2″ in RA and Dec) and moves at `delta_ra_per_time`, `delta_dec_per_time` in RA/Dec
+   (arcsec/hour; the RA rate is in the RA coordinate, not multiplied by cos(Dec)):
+   new_ra = (base_ra + offset_ra) + delta_ra_per_time × dt, and the same for Dec. Its magnitude is the
+   real target's Horizons APmag + `dmag`.
 2. **Simulation (Mirage).** Mirage makes a noiseless seed image of the fake target alone, and from it
    a linear ramp (with Poisson noise, on a zeroed dark).
    - It uses the exposure's own gWCS (from `tweakreg`), not the nominal SIAF pointing, so the fake
@@ -41,12 +43,12 @@ For one exposure (`*_uncal.fits`) and the Horizons ephemeris of the real target:
 4. **Up-the-ramp photometry.** The target is centroided in the last group and propagated to every
    group at its rate. A rectangular aperture sum is then measured in each group, for both the real
    target and the fake.
-5. **Fit (emcee).** An MCMC samples (`vel_ra_mult`, `vel_dec_mult`, `dmag`). Each trial re-simulates
+5. **Fit (emcee).** An MCMC samples (`delta_ra_per_time`, `delta_dec_per_time`, `dmag`). Each trial re-simulates
    the fake (steps 1–4) and compares its aperture sums with the real target's, group by group, with
    the log-likelihood lnL = −½ Σ (flux_real − flux_fake)² / (err_real² + err_fake²).
    - The posterior on `dmag` gives the target's magnitude: APmag + dmag.
-   - The velocity multipliers give its measured rate relative to the ephemeris rate. A value of 1
-     means it moves at the Horizons rate.
+   - The rates give its measured RA/Dec rate (arcsec/hour), to compare with the Horizons rate
+     (GK56: 0.288, −0.036″/h).
 
 One fake target is implanted per simulation. In the MCMC, the seed image, fake ramp and detector1
 output of each trial stay in memory; only a few small files (ephemeris, catalog, yaml) are written.
@@ -132,9 +134,10 @@ GK56. The uncal file (241 MB) is not included; see `examples/README.md` to downl
 1. `notebooks/make_fake_inputs.ipynb` makes one fake target and runs it through Mirage and
    detector1 (outputs written to `output/sim_files/`). It checks the positions of the real and fake
    targets, compares their up-the-ramp aperture sums, and maps the log-likelihood over a grid of
-   velocity multipliers.
+   RA/Dec rates.
 2. `notebooks/make_fake_mcmc.ipynb` runs the MCMC fit and shows trace and corner plots, the best-fit
-   magnitude and velocity multipliers, and a check of the best-fit ramp against the real one. It
+   magnitude and RA/Dec rates, and a check of the best-fit ramp against the real one. Its chain and
+   figures (one PDF) are saved to `output/dump/`, named after the inputs, walkers and steps. It
    measures the real target on the ramp file from step 1, so run step 1 first.
 
 `scripts/run_mcmc.py` is the same MCMC as a script, for long runs in a terminal (e.g. inside tmux);
@@ -143,8 +146,9 @@ all its figures go into one PDF.
 Inputs are set in the notebooks' inputs cell:
 
 ```python
-offset_ras, offset_decs = 1.2, 1.2                 # fake target's offset from the real one (arcsec)
-vel_ra_mult, vel_dec_mult, dmag = 1.2, 1.2, 0.     # fake target's rate multipliers and magnitude offset
+offset_ras, offset_decs = 1.2, 1.2      # fake target's offset from the real one (arcsec)
+# fake target's RA/Dec rate (arcsec/hour) and magnitude offset; ra_rate, dec_rate are the real target's
+delta_ra_per_time, delta_dec_per_time, dmag = ra_rate*1.2, dec_rate*1.2, 0.
 ```
 
 From Python, each step is a function, e.g.:
@@ -153,7 +157,7 @@ From Python, each step is a function, e.g.:
 import groove
 from groove.ephemeris import make_fake_ephemeris, make_fake_catalog
 fake_ephems = make_fake_ephemeris(uncal_file, ephem_file, offset_ras=1.2, offset_decs=1.2,
-                                  vel_ra_mult=1.0, vel_dec_mult=1.0, dmag=0.0)
+                                  delta_ra_per_time=0.288, delta_dec_per_time=-0.036, dmag=0.0)
 ```
 
 Offsets can also be given in detector pixels (`offset_unit='pixel'`, with `gwcs_file=`).

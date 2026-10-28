@@ -4,9 +4,11 @@ Also writes the Mirage moving target catalog (fake_tnos.cat in config.catalog_di
 
 Usage: python -m groove.ephemeris path/to/uncal.fits path/to/GK56_ephem.txt
            [--offset-ra 1.25] [--offset-dec 1.25] [--offset-unit arcsec] [--gwcs-file path/to/gwcs.asdf]
-           [--dmag 0] [--vel-ra-mult 1] [--vel-dec-mult 1]
---offset-ra sets the number of fake targets; --offset-dec, --dmag, --vel-ra-mult and --vel-dec-mult take one
-value per fake target (or one value used for all of them).
+           [--dmag 0] [--delta-ra-per-time 0.288] [--delta-dec-per-time -0.036]
+--offset-ra sets the number of fake targets; --offset-dec, --dmag, --delta-ra-per-time and --delta-dec-per-time
+take one value per fake target (or one value used for all of them).
+The fake target's RA/Dec rate is delta_ra_per_time/delta_dec_per_time in arcsec/hour (RA rate in the RA
+coordinate, not multiplied by cos(Dec)); without them it moves at the real target's rate.
 The fake target's magnitude is the real target's APmag (from the ephemeris, at DATE-BEG) + dmag.
 
 From Python:
@@ -82,13 +84,15 @@ def real_target_rate(ephem_file, uncal_file):
 
 
 def make_fake_ephemeris(uncal_file, ephem_file, offset_ras=1.25, offset_decs=1.25, offset_unit='arcsec',
-                        vel_ra_mult=1., vel_dec_mult=1., dmag=0., out_dir=catalog_dir, gwcs_file=None):
+                        delta_ra_per_time=None, delta_dec_per_time=None, dmag=0., out_dir=catalog_dir,
+                        gwcs_file=None):
     """Write one fake-target ephemeris per offset to out_dir (default catalog_dir) and return their paths.
 
     The fake target starts at the real target's position at DATE-BEG (rounded down to the
-    ephemeris' 1-minute step) plus the offset, and moves at vel_ra_mult/vel_dec_mult times the real
-    target's RA/Dec rate. dmag only goes into the file name (the magnitude itself is set
-    in make_fake_catalog), so pass the same dmag to both.
+    ephemeris' 1-minute step) plus the offset, and moves at delta_ra_per_time/delta_dec_per_time
+    arcsec/hour in RA/Dec (RA rate in the RA coordinate, not multiplied by cos(Dec)); None (default)
+    is the real target's rate over the hour after DATE-BEG. dmag only goes into the file name (the
+    magnitude itself is set in make_fake_catalog), so pass the same dmag to both.
 
     offset_ras/offset_decs: offset of the fake target from the real target at the base time,
     one value or a list (one per fake target). Default 1.25 arcsec in RA and Dec.
@@ -105,8 +109,6 @@ def make_fake_ephemeris(uncal_file, ephem_file, offset_ras=1.25, offset_decs=1.2
     offset_ras = list(np.atleast_1d(offset_ras).astype(float))
     nfake = len(offset_ras)
     offset_decs = per_target(offset_decs, nfake, 'offset_decs')
-    vel_ra_mults = per_target(vel_ra_mult, nfake, 'vel_ra_mult')
-    vel_dec_mults = per_target(vel_dec_mult, nfake, 'vel_dec_mult')
     dmags = per_target(dmag, nfake, 'dmag')
     target = os.path.basename(ephem_file).split('_')[0].lower()     # GK56_ephem.txt -> gk56
 
@@ -128,17 +130,17 @@ def make_fake_ephemeris(uncal_file, ephem_file, offset_ras=1.25, offset_decs=1.2
     c0 = SkyCoord(ra=f"{deets[2]}h{deets[3]}m{deets[4]}s", dec=f"{deets[5]}d{deets[6]}m{deets[7]}s", frame='icrs')
     base_ra, base_dec = c0.ra.value, c0.dec.value
 
-    # Rate of motion over the hour after base_time, arcsec/hour -> deg/s
+    # Fake target's RA/Dec rate (arcsec/hour); not given: the real target's rate over the hour after base_time
     rate_ra, rate_dec = real_target_rate(ephem_file, uncal_file)
-    delta_ra_per_time = rate_ra / 3600. / 3600.
-    delta_dec_per_time = rate_dec / 3600. / 3600.
+    rates_ra = per_target(rate_ra if delta_ra_per_time is None else delta_ra_per_time, nfake, 'delta_ra_per_time')
+    rates_dec = per_target(rate_dec if delta_dec_per_time is None else delta_dec_per_time, nfake, 'delta_dec_per_time')
 
     print(base_time)
 
     # Convert each offset to (dRA, dDec) in degrees at the base position
     offset_ras_deg, offset_decs_deg, outfiles = [], [], []
-    # e.g. _dmag+0.00_vra1.00_vdec1.00
-    tags = [f'_dmag{d:+.2f}_vra{vra:.2f}_vdec{vdec:.2f}' for d, vra, vdec in zip(dmags, vel_ra_mults, vel_dec_mults)]
+    # e.g. _dmag+0.00_vra+0.288_vdec-0.036 (rates in arcsec/hour)
+    tags = [f'_dmag{d:+.2f}_vra{r_ra:+.3f}_vdec{r_dec:+.3f}' for d, r_ra, r_dec in zip(dmags, rates_ra, rates_dec)]
     if offset_unit == 'arcsec':
         for off_ra_as, off_dec_as, tag in zip(offset_ras, offset_decs, tags):
             offset_ras_deg.append(off_ra_as / 3600.)
@@ -154,15 +156,19 @@ def make_fake_ephemeris(uncal_file, ephem_file, offset_ras=1.25, offset_decs=1.2
             offset_decs_deg.append(float(off_dec) - base_dec)
             outfiles.append(f'{out_dir}/{target}_offset_{offset_x:.0f}px_{offset_y:.0f}px{tag}_ephemeris.txt')
 
-    for outfile, offset_ra, offset_dec, vra, vdec in zip(outfiles, offset_ras_deg, offset_decs_deg,
-                                                         vel_ra_mults, vel_dec_mults):
+    for outfile, offset_ra, offset_dec, r_ra, r_dec in zip(outfiles, offset_ras_deg, offset_decs_deg,
+                                                           rates_ra, rates_dec):
         print(f'{outfile}: dRA = {offset_ra*3600:.3f}", dDec = {offset_dec*3600:.3f}", '
-              f'velocity x ({vra}, {vdec})')
+              f'rate ({r_ra}, {r_dec}) "/h')
+
+        # arcsec/hour -> deg/s
+        delta_ra_per_time = r_ra / 3600. / 3600.
+        delta_dec_per_time = r_dec / 3600. / 3600.
 
         # All rows at once: positions, then one SkyCoord for the formatting
         dt = np.array([(t - base_time).total_seconds() for t in times])
-        new_ra = (base_ra + offset_ra) + vra * delta_ra_per_time * dt
-        new_dec = (base_dec + offset_dec) + vdec * delta_dec_per_time * dt
+        new_ra = (base_ra + offset_ra) + (delta_ra_per_time * dt)
+        new_dec = (base_dec + offset_dec) + (delta_dec_per_time * dt)
         radec_strs = SkyCoord(new_ra, new_dec, unit=u.deg).to_string('hmsdms')
 
         with open(outfile, 'w') as fobj:
@@ -227,13 +233,13 @@ if __name__ == '__main__':
                         help='gWCS asdf file, needed with --offset-unit pixel')
     parser.add_argument('--dmag', type=float, nargs='+', default=[0.],
                         help="magnitude of each fake target relative to the real target's APmag (negative = brighter)")
-    parser.add_argument('--vel-ra-mult', type=float, nargs='+', default=[1.],
-                        help="RA velocity multiplier of each fake target: times the real target's RA rate (1 = same rate)")
-    parser.add_argument('--vel-dec-mult', type=float, nargs='+', default=[1.],
-                        help="Dec velocity multiplier of each fake target: times the real target's Dec rate (1 = same rate)")
+    parser.add_argument('--delta-ra-per-time', type=float, nargs='+', default=None,
+                        help="RA rate of each fake target in arcsec/hour, not multiplied by cos(Dec) (default: the real target's)")
+    parser.add_argument('--delta-dec-per-time', type=float, nargs='+', default=None,
+                        help="Dec rate of each fake target in arcsec/hour (default: the real target's)")
     args = parser.parse_args()
 
     fake_ephems = make_fake_ephemeris(args.uncal_file, args.ephem_file, args.offset_ra, args.offset_dec,
-                                      offset_unit=args.offset_unit, vel_ra_mult=args.vel_ra_mult, vel_dec_mult=args.vel_dec_mult,
-                                      dmag=args.dmag, gwcs_file=args.gwcs_file)
+                                      offset_unit=args.offset_unit, delta_ra_per_time=args.delta_ra_per_time,
+                                      delta_dec_per_time=args.delta_dec_per_time, dmag=args.dmag, gwcs_file=args.gwcs_file)
     make_fake_catalog(args.uncal_file, args.ephem_file, fake_ephems, dmag=args.dmag)

@@ -2,7 +2,7 @@
 """MCMC fit of the fake TNO to GK56: the terminal version of make_fake_mcmc.ipynb.
 
 Same steps as the notebook (inputs, GK56 aperture sums on its ramp_file, emcee over
-(vel_ra_mult, vel_dec_mult, dmag), results, best-fit check). The emcee progress bar shows in the
+(delta_ra_per_time, delta_dec_per_time, dmag), results, best-fit check). The emcee progress bar shows in the
 terminal; all figures (trace plot, corner plot, best-fit check) go into one pdf, mcmc_figures.pdf in config.dump_dir.
 Run make_fake_inputs.ipynb first: GK56's aperture sums are measured on its ramp file (config.sim_dir).
 
@@ -58,18 +58,18 @@ ephem_file = f'{config.examples_dir}/GK56_ephem.txt'
 # Fake TNO: offset from the real TNO at DATE-BEG (arcsec, RA offset not multiplied by cos(Dec))
 offset_ras, offset_decs = 1.2, 1.2
 
-# Fake TNO: magnitude offset from the real TNO's APmag and velocity multiplier
-# to the real TNO's RA/Dec rates
-vel_ra_mult, vel_dec_mult, dmag = 1.2, 1.2, 0.
+# Fake TNO: RA/Dec rate (arcsec/hour, RA rate not multiplied by cos(Dec); GK56's is 0.288, -0.036)
+# and magnitude offset from the real TNO's APmag
+delta_ra_per_time, delta_dec_per_time, dmag = 0.346, -0.043, 0.
 
 # flat priors
-v_lo, v_hi = -2, 2      # vel_ra_mult, vel_dec_mult (x the real TNO's rate)
+v_lo, v_hi = -2, 2      # delta_ra_per_time, delta_dec_per_time (arcsec/hour)
 m_lo, m_hi = -1., 1.        # dmag
 
-params0 = [vel_ra_mult, vel_dec_mult, dmag]   # starting point, assume it is the same as real
+params0 = [delta_ra_per_time, delta_dec_per_time, dmag]   # starting point, assume it is the same as real
 
 # Set up the emcee sampler
-ndim = 3        # Number of parameters: vel_ra_mult, vel_dec_mult, dmag
+ndim = 3        # Number of parameters: delta_ra_per_time, delta_dec_per_time, dmag
 nwalkers = 6   # Number of walkers
 nsteps = 10   # Number of steps for each walker
 
@@ -83,10 +83,10 @@ fig_file = f'{dump_dir}/mcmc_figures.pdf'       # all figures of this run
 # RA/Dec rate of the real TNO (arcsec/hour) over the hour after DATE-BEG
 ra_rate, dec_rate = real_target_rate(ephem_file, uncal_file)
 print(ra_rate, dec_rate)
-print(ra_rate*vel_ra_mult, dec_rate*vel_dec_mult)
+print(delta_ra_per_time, delta_dec_per_time)
 
 """
-if the fake moved at (v_ra, v_dec) x the real TNO's rate and were dmag brighter/fainter than it,
+if the fake moved at (v_ra, v_dec) arcsec/hour in RA/Dec and were dmag brighter/fainter than it,
 how well would its ramp match the real object's ramp, group by group?
 """
 
@@ -104,8 +104,9 @@ def quiet():
 
 def P_log(params, return_fake_fluxes=False):
     """
-    params = (v_ra, v_dec, dmag): fake's speed as a multiple of the real TNO's RA/Dec rate, and its
-    magnitude offset from the real TNO. Its offset from the real TNO is offset_ras/offset_decs (inputs above).
+    params = (v_ra, v_dec, dmag): fake's RA/Dec rate in arcsec/hour (delta_ra_per_time, delta_dec_per_time,
+    RA rate not multiplied by cos(Dec)) and its magnitude offset from the real TNO.
+    Its offset from the real TNO is offset_ras/offset_decs (inputs above).
     The fake is re-simulated (ephemeris -> Mirage -> detector1); the seed image, fake ramp and detector1
     output stay in memory, the few small files (ephemeris, catalog, yaml, dark prep) go to dump/<pid>/.
     Its aperture sums along its track are compared with the real object's (pxvals_real) group by group."""
@@ -118,7 +119,7 @@ def P_log(params, return_fake_fluxes=False):
             os.remove(old)
 
         fake_eph = make_fake_ephemeris(uncal_file, ephem_file, offset_ras=offset_ras, offset_decs=offset_decs,
-                                       vel_ra_mult=v_ra, vel_dec_mult=v_dec, dmag=dmag, out_dir=out)
+                                       delta_ra_per_time=v_ra, delta_dec_per_time=v_dec, dmag=dmag, out_dir=out)
         cat = make_fake_catalog(uncal_file, ephem_file, fake_eph, dmag=dmag, cat_file=f'{out}/fake_tnos.cat')
         yml = make_yaml(uncal_file, moving_target_list=cat, yaml_dir=out, output_dir=out)
         seed = make_seed(yml, in_memory=True)
@@ -129,8 +130,8 @@ def P_log(params, return_fake_fluxes=False):
                                  header_file=uncal_file)
         c = pixel_to_skycoord(pos['fake'][-2], pos['fake'][-1], w0, mode='wcs')
         dt_hr = (np.arange(1, ngroup + 1) - ngroup) * tgroup / 3600.
-        track = list(zip(*w0.world_to_pixel_values(c.ra.deg + v_ra * ra_rate * dt_hr / 3600.,
-                                                    c.dec.deg + v_dec * dec_rate * dt_hr / 3600.)))
+        track = list(zip(*w0.world_to_pixel_values(c.ra.deg + v_ra * dt_hr / 3600.,
+                                                    c.dec.deg + v_dec * dt_hr / 3600.)))
 
         sim_data = sim.data[0]                     # integration 1
         fake = np.array([(g, *aperture_sum(sim_data[g - 1], track[g - 1], aperture_type="rectangular", size=aper_rad))
@@ -157,7 +158,7 @@ with quiet():
     prepare_dark(make_yaml(uncal_file, yaml_dir=out, output_dir=out))
 
     fake_ephems = make_fake_ephemeris(uncal_file, ephem_file, offset_ras=offset_ras, offset_decs=offset_decs,
-                                      vel_ra_mult=vel_ra_mult, vel_dec_mult=vel_dec_mult, dmag=dmag)
+                                      delta_ra_per_time=delta_ra_per_time, delta_dec_per_time=delta_dec_per_time, dmag=dmag)
 
     ramp_file = f'{sim_dir}/{uncal_name.replace('uncal', 'ramp')}'
 
@@ -179,7 +180,7 @@ with quiet():
 
     # Propagate the group-10 centroids (integration 1) back to groups 1-9 with the real TNO's rate.
     # Groups are TGROUP seconds apart; rates are in arcsec/hour, in the RA coordinate (no cos(Dec)).
-    # The fake moves at vel_ra_mult / vel_dec_mult times the real TNO's rate.
+    # The fake moves at delta_ra_per_time / delta_dec_per_time (arcsec/hour).
     g_ref = 10                                      # group the centroids were measured in (check_tno_position above)
     ngroup = fits.getheader(ramp_file)['NGROUPS']
 
@@ -191,8 +192,8 @@ with quiet():
         dec = real_cent_dec + dec_rate * dt_hr / 3600.
         group_centroids['GK56'][g] = tuple(map(float, w0.world_to_pixel_values(ra, dec)))
 
-        ra = imp_cent_ra + vel_ra_mult * ra_rate * dt_hr / 3600.
-        dec = imp_cent_dec + vel_dec_mult * dec_rate * dt_hr / 3600.
+        ra = imp_cent_ra + delta_ra_per_time * dt_hr / 3600.
+        dec = imp_cent_dec + delta_dec_per_time * dt_hr / 3600.
         group_centroids['fake'][g] = tuple(map(float, w0.world_to_pixel_values(ra, dec)))
 
     # integration 1 of the ramp (ngroup, y, x)
@@ -283,7 +284,7 @@ samples = sampler.get_chain()
 flat_samples = sampler.get_chain(discard=int(nsteps*0.1), thin=1, flat=True)
 print(flat_samples.shape)
 
-labels = [r"vel\_ra\_mult", r"vel\_dec\_mult", "dmag"]
+labels = [r"delta\_ra\_per\_time", r"delta\_dec\_per\_time", "dmag"]
 
 with PdfPages(fig_file) as pdf:
     # trace plot
@@ -299,14 +300,14 @@ with PdfPages(fig_file) as pdf:
     plt.close(fig)
 
     # corner plot (truths: params0, the walkers' starting point)
-    fig = corner.corner(flat_samples, labels=[r'$vel\_ra\_mult$', r'$vel\_dec\_mult$', r'$dmag$'],
+    fig = corner.corner(flat_samples, labels=[r'$delta\_ra\_per\_time$', r'$delta\_dec\_per\_time$', r'$dmag$'],
                         truths=params0, show_titles=True)
     pdf.savefig(fig)
     plt.close(fig)
 
     # 16/50/84 percentiles of each parameter
     med_params = []
-    for i, name in enumerate(['vel_ra_mult', 'vel_dec_mult', 'dmag']):
+    for i, name in enumerate(['delta_ra_per_time', 'delta_dec_per_time', 'dmag']):
         mcmc = np.percentile(flat_samples[:, i], [16, 50, 84])
         q = np.diff(mcmc)
         med_params.append([mcmc[1], q[0], q[1]])
@@ -322,16 +323,16 @@ with PdfPages(fig_file) as pdf:
     apmag = real_apmag(ephem_file, datetime.fromisoformat(fits.getheader(uncal_file)['DATE-BEG']))
     print(f'Horizons APmag = {apmag:.3f}  ->  GK56 F150W2 mag = {apmag + med:.3f} +{hi - med:.3f} -{med - lo:.3f}')
 
-    # velocity multipliers from the MCMC (x the real TNO's RA/Dec rate)
-    for i, name in enumerate(['vel_ra_mult', 'vel_dec_mult']):
+    # RA/Dec rates from the MCMC (arcsec/hour)
+    for i, name in enumerate(['delta_ra_per_time', 'delta_dec_per_time']):
         lo, med, hi = np.percentile(flat_samples[:, i], [16, 50, 84])
         print(f'{name} = {med:.3f} +{hi - med:.3f} -{med - lo:.3f}')
 
     # the single best sample
-    print('best (vel_ra_mult, vel_dec_mult, dmag):', np.array(med_params)[:,0])
+    print('best (delta_ra_per_time, delta_dec_per_time, dmag):', np.array(med_params)[:,0])
 
     print('real(vel_ra, vel_dec, mag):', ra_rate, dec_rate, apmag)
-    print('best (vel_ra, vel_dec, mag):', med_params[0][0]*ra_rate, med_params[1][0]*dec_rate, apmag+med_params[2][0])
+    print('best (vel_ra, vel_dec, mag):', med_params[0][0], med_params[1][0], apmag+med_params[2][0])
 
     print('Best-fit check: simulating the fake at the best fit and at the initial guess ...')
     # Check: re-simulate the fake at the initial guess (params0) and at the MCMC best fit (medians above),
