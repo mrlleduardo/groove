@@ -8,7 +8,7 @@
 | `notebooks/make_fake_mcmc_<target>.ipynb` | the MCMC fit, for each target; the chain goes to `output/dump/mcmc_chain_<target>_<uncal name>.h5` and the figures to one pdf, `output/figures/<target>/mcmc_figures_<target>_<uncal name>.pdf` |
 | `figures/<target>/` | the figures of runs of the notebooks on every exposure of each target (2015-GK56: 6 exposures, 2023-BX21: 8, 2023-BY21: 6): `inputs_figures_<target>_<uncal name>.pdf` (the inputs notebook at the target's JPL rate and APmag: positions, aperture positions, sky masks and up-the-ramp aperture sums) and `mcmc_figures_<target>_<uncal name>.pdf` (the MCMC fit, 20 walkers, 200 steps: trace plot, corner plot and best-fit check) |
 | `catalog2.cat` | Mirage point-source catalog written into the yaml (`simSignals: pointsource`) |
-| `gWCS/<exposure>_tweakreg_gwcs.asdf` | each notebook exposure's aligned gWCS, from the stage-3 `tweakreg` step (`scripts/make_gwcs.py`) |
+| `gWCS/<exposure>_tweakreg_gwcs.asdf` | each notebook exposure's aligned gWCS, from the stage-3 `tweakreg` step |
 
 The notebooks are saved without outputs. Each is set up for one exposure (`uncal_name` in its settings cell):
 

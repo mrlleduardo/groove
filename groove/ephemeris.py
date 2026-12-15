@@ -112,7 +112,7 @@ def make_fake_ephemeris(uncal_file, ephem_file, offset_ras=1.25, offset_decs=1.2
     offset_unit = 'arcsec': the offsets are added directly to RA and Dec
                             (RA offset is in the RA coordinate, not multiplied by cos(Dec)).
     offset_unit = 'pixel':  the offsets are detector x/y offsets in pixels, converted to
-                            RA/Dec with the gWCS in gwcs_file (an asdf file, e.g. from scripts/make_gwcs.py),
+                            RA/Dec with the gWCS in gwcs_file (an asdf file),
                             which must then be given.
     """
     if offset_unit not in ('arcsec', 'pixel'):

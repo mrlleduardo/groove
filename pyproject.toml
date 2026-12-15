@@ -10,10 +10,10 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Mirage 2.5.0 is installed separately, without its dependencies (see README.md):
 #   pip install --no-deps git+https://github.com/spacetelescope/mirage.git@e00895ff8bc17d6fee3789df88a3770807ec696d
-# GROOVE loads modified copies of three Mirage/jwst files (groove/patched/), so these versions must match.
+# GROOVE loads modified copies of Mirage 2.5.0 and jwst 3.0.0 files (groove/patched/), so these two versions must match.
 dependencies = [
     "jwst==3.0.0",
-    "stpsf==2.2.0",
+    "stpsf>=2.2.0",         # STPSF 2.3 needs the 2.3.0 STPSF data
     "asdf",
     "astropy",
     "astroquery",

@@ -63,25 +63,24 @@ output of each trial stay in memory; only a few small files (ephemeris, catalog,
 
 ## Requirements
 
-- Python 3.12 or newer, up to 3.13 (Mirage does not install on Python 3.14)
-- [jwst](https://github.com/spacetelescope/jwst) **3.0.0**
-- [Mirage](https://github.com/spacetelescope/mirage) **2.5.0** (commit `e00895f`)
-- [STPSF](https://github.com/spacetelescope/stpsf) 2.2.0 or newer; STPSF 2.3 needs the 2.3.0 STPSF
-  data
-- emcee 3.1.6
-- corner 2.2.3 or newer
-- photutils 3.0.0 or newer
-- astropy 7.2.0 or newer
-- numpy 2.4.6 or newer
-- scipy 1.17.1 or newer
-- pandas 2.3.3 or newer
-- pyyaml 6.0.3 or newer
-- 5.3.0 ≤ asdf < 6 (jwst 3.0.0 does not allow asdf 6)
-- gwcs 1.0.3 or newer
-- h5py 3.16.0
-- threadpoolctl 3.6.0 or newer
-- matplotlib 3.10.9 or newer
-- tqdm 4.68.2 or newer
+- `python>=3.12,<3.14` (Mirage does not install on Python 3.14)
+- [`jwst==3.0.0`](https://github.com/spacetelescope/jwst)
+- [`mirage==2.5.0`](https://github.com/spacetelescope/mirage) (commit `e00895f`)
+- [`stpsf>=2.2.0`](https://github.com/spacetelescope/stpsf) (STPSF 2.3 needs the 2.3.0 STPSF data)
+- `emcee==3.1.6`
+- `corner>=2.2.3`
+- `photutils>=3.0.0`
+- `astropy>=7.2.0`
+- `numpy>=2.4.6`
+- `scipy>=1.17.1`
+- `pandas>=2.3.3`
+- `pyyaml>=6.0.3`
+- `asdf>=5.3.0,<6` (jwst 3.0.0 does not allow asdf 6)
+- `gwcs>=1.0.3`
+- `h5py==3.16.0`
+- `threadpoolctl>=3.6.0`
+- `matplotlib>=3.10.9`
+- `tqdm>=4.68.2`
 
 GROOVE ships modified copies of Mirage 2.5.0 and jwst 3.0.0 files (see [Modified Mirage and jwst
 files](#modified-mirage-and-jwst-files)). It loads them in place of the installed versions, so these
@@ -110,7 +109,7 @@ OPD measurements are downloaded from MAST by STPSF the first time a PSF library 
 git clone https://github.com/mrlleduardo/groove.git
 cd groove
 pip install --no-deps git+https://github.com/spacetelescope/mirage.git@e00895ff8bc17d6fee3789df88a3770807ec696d
-pip install -e .        # jwst 3.0.0, STPSF 2.2.0 and the other dependencies
+pip install -e .        # jwst 3.0.0, STPSF and the other dependencies
 ```
 
 Mirage is installed without its dependencies, so that its requirements don't change the jwst
@@ -148,7 +147,7 @@ anything imports mirage or jwst.
 | `targ_xy` | the target's approximate (x, y) position in the exposure (0-based full-frame pixels), found by you |
 | `jpl_ra_rate`, `jpl_dec_rate`, `jpl_apmag` | the target's Horizons rate (arcsec/hour, RA rate × cos Dec) and APmag at DATE-BEG, typed in from its ephemeris (reference values: the plots' and corner plot's "truths") |
 | Horizons ephemeris | fetched by `groove.horizons.get_horizons_ephemeris(target, uncal_file)`: the target seen from JWST (observer `500@-170`), 1-minute steps, from 2 days before to 2 days after the exposure; columns: date, time, RA (h m s), Dec (d m s), APmag, `dRA*cosD`, `d(DEC)/dt` (arcsec/hour). Written to `output/catalogs/ephemeris/` |
-| gWCS (`*_tweakreg_gwcs.asdf`) | the exposure's aligned WCS, made by running the stage-3 `tweakreg` step and saving `model.meta.wcs` (`scripts/make_gwcs.py`); Mirage uses it to place the fake target |
+| gWCS (`*_tweakreg_gwcs.asdf`) | the exposure's aligned WCS, made by running the stage-3 `tweakreg` step and saving `model.meta.wcs`; Mirage uses it to place the fake target |
 | Mirage point-source catalog | `examples/catalog2.cat` |
 
 The examples in `examples/` use exposures of program 1568 and the TNOs 2015 GK56, 2023 BX21 and 2023 BY21
@@ -242,8 +241,8 @@ everything on the full frame.
 
 - Each evaluation (Mirage simulation + detector1 on the cutout + photometry) needs ~11 GB of memory.
 - emcee moves half of the walkers at a time, so at most `nwalkers / 2` evaluations run in parallel.
-  The pool size is `min(CPU limit, nwalkers // 2)`, where the CPU limit is read from the container's
-  cgroup quota if there is one. Check that `nwalkers / 2 × 11 GB` fits in memory.
+  The pool size is `min(ncores, nwalkers // 2)`, where `ncores` (10 in the notebooks) is the number of
+  cores to use for the MCMC. Check that the pool size × 11 GB fits in memory.
 - The PSF library and the detector1 steps up to `linearity` are made once, before the workers start,
   and shared by them.
 - With 20 walkers (10 workers), each step takes ~50 s: 200 steps take ~2 h 45 min.
