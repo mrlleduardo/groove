@@ -19,8 +19,10 @@ dependencies = [
     "astroquery",
     "corner",
     "emcee",
+    "grismconf",            # needed by Mirage (installed without its dependencies)
     "gwcs",
     "h5py",
+    "jwst-backgrounds",     # needed by Mirage (installed without its dependencies)
     "lxml",
     "matplotlib",
     "numpy",
@@ -28,6 +30,7 @@ dependencies = [
     "photutils",
     "pysiaf",
     "pyyaml",
+    "requests",
     "scipy",
     "synphot",
     "threadpoolctl",

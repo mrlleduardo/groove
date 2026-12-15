@@ -1403,17 +1403,22 @@ class Catalog_seed():
 
         frames_per_group = numframes + numskips
         frames_per_integration = numgroups * frames_per_group
-        total_frames = numgroups * frames_per_group
-        # If only one integration per exposure, then total_frames
-        # above is correct. For >1 integration, we need to add the reset
-        # frame to each integration (except the first), and sum the number of
-        # frames for all integrations
-
-        if numints > 1:
-            # Frames for all integrations
-            total_frames *= numints
-            # Add the resets for all but the last integrations
-            total_frames += (numresets * (numints - 1))
+        # total_frames = numgroups * frames_per_group
+        # # If only one integration per exposure, then total_frames
+        # # above is correct. For >1 integration, we need to add the reset
+        # # frame to each integration (except the first), and sum the number of
+        # # frames for all integrations
+        #
+        # if numints > 1:
+        #     # Frames for all integrations
+        #     total_frames *= numints
+        #     # Add the resets for all but the last integrations
+        #     total_frames += (numresets * (numints - 1))
+        ################# altered: new equation from JDox (NIRCam readout patterns, integration time) #####################
+        integration_frames = (numframes + numskips) * (numgroups - 1) + numframes
+        integration_cycle = integration_frames + numresets      # frames from one integration's start to the next's
+        total_frames = integration_cycle * (numints - 1) + frames_per_integration
+        ##########################################################################################
         frameexptimes = self.frametime * np.arange(-1, total_frames)
 
         # output image dimensions
@@ -1800,12 +1805,15 @@ class Catalog_seed():
             # correct.
             for integ in range(numints):
 
-                # We add integ to framestart to account for the reset frame that occurs
-                # between each integration. This means that the reset frame is the
-                # last frame of the set, except for the final integration, where the
-                # reset frame is not present
-                framestart = integ * frames_per_integration + integ
+                # # We add integ to framestart to account for the reset frame that occurs
+                # # between each integration. This means that the reset frame is the
+                # # last frame of the set, except for the final integration, where the
+                # # reset frame is not present
+                # framestart = integ * frames_per_integration + integ
+                ################# altered: new equation from JDox (integration_cycle, above) #####################
+                framestart = integ * integration_cycle
                 frameend = framestart + frames_per_integration
+                ##########################################################################################
 
                 # Now check to see if the stamp image overlaps the output
                 # aperture for this integration only. Above we removed sources

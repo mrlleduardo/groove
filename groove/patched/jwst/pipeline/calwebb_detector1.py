@@ -73,7 +73,7 @@ class Detector1Pipeline(Pipeline):
     }
 
     # start the actual processing
-    def process(self, input_data, fake=None):
+    def process(self, input_data, fake=None, linearized=None):
         """
         Run the Detector1 pipeline on the input data.
 
@@ -84,6 +84,10 @@ class Detector1Pipeline(Pipeline):
         fake : str or `~stdatamodels.jwst.datamodels.RampModel`, optional
             Linear ramp of fake sources (e.g. Mirage frame_to_ramp output), added to the
             Near-IR data right after the linearity step.
+        linearized : `~stdatamodels.jwst.datamodels.RampModel`, optional
+            The input data after the Near-IR steps up to linearity (group_scale ... linearity),
+            made beforehand (groove.detector1.linearize). Those steps are then not run again;
+            a copy of it is used, so it is not changed.
 
         Returns
         -------
@@ -92,8 +96,11 @@ class Detector1Pipeline(Pipeline):
         """
         log.info("Starting calwebb_detector1 ...")
 
-        # open the input data as a RampModel
-        input_data = self.prepare_output(input_data, open_as_ramp=True)
+        # open the input data as a RampModel (or start from a copy of the given linearized data)
+        if linearized is not None:
+            input_data = linearized.copy()
+        else:
+            input_data = self.prepare_output(input_data, open_as_ramp=True)
         if fake is not None:
             fake = datamodels.RampModel(fake)
 
@@ -103,6 +110,8 @@ class Detector1Pipeline(Pipeline):
 
         instrument = input_data.meta.instrument.name
         if instrument == "MIRI":
+            if linearized is not None:
+                raise ValueError("linearized is only set up for the Near-IR step order")
             # process MIRI exposures;
             # the steps are in a different order than NIR
             log.debug("Processing a MIRI exposure")
@@ -130,13 +139,14 @@ class Detector1Pipeline(Pipeline):
             # process Near-IR exposures
             log.debug("Processing a Near-IR exposure")
 
-            input_data = self.group_scale.run(input_data)
-            input_data = self.dq_init.run(input_data)
-            input_data = self.saturation.run(input_data)
-            input_data = self.ipc.run(input_data)
-            input_data = self.superbias.run(input_data)
-            input_data = self.refpix.run(input_data)
-            input_data = self.linearity.run(input_data)
+            if linearized is None:      # (given: these steps were already run)
+                input_data = self.group_scale.run(input_data)
+                input_data = self.dq_init.run(input_data)
+                input_data = self.saturation.run(input_data)
+                input_data = self.ipc.run(input_data)
+                input_data = self.superbias.run(input_data)
+                input_data = self.refpix.run(input_data)
+                input_data = self.linearity.run(input_data)
             if fake is not None:
                 input_data.data += fake.data   ###add fake sources
             input_data = self.dark_current.run(input_data)

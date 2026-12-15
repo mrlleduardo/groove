@@ -12,7 +12,7 @@ reference data, made when Mirage is installed):
 <date> is the observation date (e.g. 2023-01-25T01-11-54.751); the altered Mirage
 (patched/mirage/psf/psf_selection.py) picks the files with the observation's date.
 If the library for that date/detector/filter already exists it is not made again.
-There is no locking: before parallel runs (the MCMC), make the library once first (make_fake_mcmc.ipynb
+There is no locking: before parallel runs (the MCMC), make the library once first (make_fake_mcmc_GK56.ipynb
 does this before starting the workers), so the workers only find it.
 
 Usage: python -m groove.psf_library path/to/uncal.fits

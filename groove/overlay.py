@@ -4,6 +4,7 @@ loaded in place of the installed ones.
 patched/ keeps only the altered files, at the same paths as in the packages:
     patched/mirage/psf/psf_selection.py
     patched/mirage/seed_image/catalog_seed_image.py
+    patched/mirage/seed_image/ephemeris_tools.py
     patched/jwst/pipeline/calwebb_detector1.py
 Installed packages: mirage 2.5.0 (git commit e00895ff8bc17d6fee3789df88a3770807ec696d of
 https://github.com/spacetelescope/mirage) and jwst 3.0.0. See patched/PATCHES.md.

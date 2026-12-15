@@ -1,37 +1,34 @@
-# Example: TNO GK56 in exposure jw01568001013_02101_00001_nrcb2
+# Examples: TNOs 2015 GK56, 2023 BX21 and 2023 BY21 (JWST program 1568)
 
 | File | What it is |
 |---|---|
-| `GK56_ephem.txt` | Horizons ephemeris of GK56 seen from JWST, 1-minute steps |
+| `ephemeris/2015GK56_ephem.txt` | Horizons ephemeris of 2015 GK56 seen from JWST, 1-minute steps, around exposure `jw01568003013_02101_00001_nrcb2` (as written by `groove.horizons`, with the `dRA*cosD` and `d(DEC)/dt` rate columns); the notebooks fetch their target's ephemeris from Horizons themselves, or read this file with `grab_jpl_ephem = False` |
+| `ephemeris/GK56_ephem.txt` | an older Horizons ephemeris of GK56 (2023 January 15 to February 15), without the rate columns (`groove.ephemeris` then works the rates out from the positions) |
+| `notebooks/make_fake_inputs_<target>.ipynb` | one step of the fit, cell by cell, for each target (GK56, BX21, BY21); its figures go to one pdf, `output/figures/<target>/inputs_figures_<target>_<uncal name>.pdf` |
+| `notebooks/make_fake_mcmc_<target>.ipynb` | the MCMC fit, for each target; the chain goes to `output/dump/mcmc_chain_<target>_<uncal name>.h5` and the figures to one pdf, `output/figures/<target>/mcmc_figures_<target>_<uncal name>.pdf` |
+| `figures/<target>/` | the figures of runs of the notebooks on every exposure of each target (2015-GK56: 6 exposures, 2023-BX21: 8, 2023-BY21: 6): `inputs_figures_<target>_<uncal name>.pdf` (the inputs notebook at the target's JPL rate and APmag: positions, aperture positions, sky masks and up-the-ramp aperture sums) and `mcmc_figures_<target>_<uncal name>.pdf` (the MCMC fit, 20 walkers, 200 steps: trace plot, corner plot and best-fit check) |
 | `catalog2.cat` | Mirage point-source catalog written into the yaml (`simSignals: pointsource`) |
-| `jw01568001013_02101_00001_nrcb2_tweakreg_gwcs.asdf` | the exposure's aligned gWCS, from the stage-3 `tweakreg` step |
-| `test_runs/` | outputs of example runs (below) |
+| `gWCS/<exposure>_tweakreg_gwcs.asdf` | each notebook exposure's aligned gWCS, from the stage-3 `tweakreg` step (`scripts/make_gwcs.py`) |
 
-## The uncal file
+The notebooks are saved without outputs. Each is set up for one exposure (`uncal_name` in its settings cell):
 
-The exposure itself (241 MB) is not in the repository. Download
-`jw01568001013_02101_00001_nrcb2_uncal.fits` (JWST program 1568) from [MAST](https://mast.stsci.edu)
-into this folder, where the notebooks look for it. With astroquery:
+| Notebook | Exposure |
+|---|---|
+| `make_fake_inputs_GK56.ipynb` | `jw01568003013_02101_00001_nrcb2` |
+| `make_fake_mcmc_GK56.ipynb` | `jw01568001013_02101_00001_nrcb2` |
+| `make_fake_inputs_BX21.ipynb`, `make_fake_mcmc_BX21.ipynb` | `jw01568001006_02101_00002_nrca1` |
+| `make_fake_inputs_BY21.ipynb`, `make_fake_mcmc_BY21.ipynb` | `jw01568001007_02101_00001_nrca2` |
+
+## The uncal files
+
+The exposures themselves (240 MB each) are not in the repository. Download the ones above (JWST program
+1568) from [MAST](https://mast.stsci.edu) into `jwst_uncals/` in this folder, where the notebooks look for
+them. With astroquery:
 
 ```python
 from astroquery.mast import Observations
-Observations.download_file('mast:JWST/product/jw01568001013_02101_00001_nrcb2_uncal.fits',
-                           local_path='examples/jw01568001013_02101_00001_nrcb2_uncal.fits')
+for exposure in ['jw01568003013_02101_00001_nrcb2', 'jw01568001013_02101_00001_nrcb2',
+                 'jw01568001006_02101_00002_nrca1', 'jw01568001007_02101_00001_nrca2']:
+    Observations.download_file(f'mast:JWST/product/{exposure}_uncal.fits',
+                               local_path=f'examples/jwst_uncals/{exposure}_uncal.fits')
 ```
-
-## Example runs (`test_runs/`)
-
-The outputs below are kept as they were run, so their logs show the paths of the machine they were
-run on, and the older ones the module names from before GROOVE was made a package.
-
-| File | Run |
-|---|---|
-| `make_fake_mcmc_vel1.2_6walkers_50steps.ipynb` / `.pdf` | MCMC, start (vel_ra_mult, vel_dec_mult, dmag) = (1.2, 1.2, 0), 6 walkers, 50 steps (notebook with outputs, and as PDF) |
-| `mcmc_figures_vel1.2_6walkers_50steps.pdf` | that run's figures: trace plot, corner plot, best-fit check |
-| `mcmc_chain_vel1.2_6walkers_50steps.h5` | that run's chain (`emcee.backends.HDFBackend`) |
-| `make_fake_mcmc_vel1.2_6walkers_100steps.ipynb` / `.pdf` | MCMC, start (1.2, 1.2, 0), 6 walkers, 100 steps |
-| `make_fake_mcmc_vel1.05_6walkers_50steps.pdf` | MCMC, start (1.05, 1.05, 0), 6 walkers, 50 steps |
-| `make_fake_mcmc_20walkers_200steps.pdf` | an earlier MCMC run, 20 walkers, 200 steps |
-| `run_mcmc_test_6walkers_1step_figures.pdf` | a 1-step test of `scripts/run_mcmc.py` |
-| `make_fake_inputs_grid_step0.1_dmag0.pdf` | `make_fake_inputs.ipynb` with the log-likelihood grid over vel_ra_mult, vel_dec_mult = −1.5 … 1.5 in steps of 0.1, dmag = 0 |
-| `make_fake_inputs_grid_step0.1_dmag-0.7.ipynb`, `heatmap_grid_step0.1_dmag-0.7.pdf` | the same grid with dmag = −0.7 (notebook with outputs, and the heatmap alone) |

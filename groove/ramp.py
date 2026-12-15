@@ -1,8 +1,8 @@
-"""Mirage seed image -> the fake target's linear ramp (Mirage's frame_to_ramp), on a zeroed dark.
+"""Mirage seed image -> the fake target's linear ramp (Mirage's frame_to_ramp); no dark is added.
 
 Usage: python -m groove.ramp path/to/mirage.yaml
 From Python:
-    from groove.ramp import make_ramp, prepare_dark
+    from groove.ramp import make_ramp
     fake_ramp = make_ramp(yaml_file, seed=seed, in_memory=True)     # RampModel
 """
 import os, sys
@@ -14,7 +14,6 @@ from . import config
 
 from mirage.ramp_generator.obs_generator import Observation
 from mirage.imaging_simulator import ImgSim
-from mirage.dark.dark_prep import DarkPrep
 from mirage.utils.read_fits import Read_fits
 from mirage.utils import utils, siaf_interface, file_io
 from mirage.utils import set_telescope_pointing_separated as stp
@@ -35,49 +34,12 @@ from stdatamodels.jwst.datamodels import RampModel
 
 """
 in_memory=False: It reads only the header of the 3.7 GB linearized dark. It only used four header keywords, READPATT and the frame size, but was loading the whole file each run. This applies in both modes.
-It uses DarkPrep's in-memory result instead of reading its 1.1 GB file back, and DarkPrep doesn't write that file
-(..._linear_dark_prep_object.fits): the prepared dark stays in memory only. It is made once per uncal exposure
-(prepare_dark) and reused by every make_ramp call for that exposure. This applies in both modes too.
+No dark is added: the fake's ramp is only its own signal with Poisson noise (the real uncal it is added to
+in detector1 already has the dark current, read noise and bias). Mirage's prepared dark used to be added here,
+zeroed, which changed nothing, so it was removed (prepare_dark, Mirage's DarkPrep and add_synthetic_to_dark).
 seed=... uses the seed straight from make_seed instead of reading the 2 GB file.
 in_memory=True returns the fake ramp as a RampModel instead of writing the 0.55 GB frame_to_ramp.fits.
 """
-
-# Prepared darks, one per uncal exposure (and the readout it is made for), kept in memory
-_dark_preps = {}
-
-def prepare_dark(loc):
-    """Mirage's prepared dark for the yaml file `loc`, zeroed (only the fake's signal is kept in the ramp).
-    It is made once per uncal exposure and kept in memory: later calls for the same exposure return the
-    same one (make_ramp only reads it). Call it before starting parallel workers, so that they share
-    this one copy (1.1 GB) instead of each making its own."""
-    with open(loc) as yf:
-        data = yaml.safe_load(yf)
-    key = (os.path.basename(data['Output']['file']), data['Reffiles']['linearized_darkfile'],
-           data['Readout']['readpatt'], data['Readout']['ngroup'], data['Readout']['nint'],
-           data['Readout']['array_name'])
-    if key not in _dark_preps:
-        dark = DarkPrep()
-        dark.paramfile = loc
-        # Keep the prepared dark in memory only (dark.prepDark): DarkPrep would also write it
-        # to ..._linear_dark_prep_object.fits (1.1 GB), which nothing reads
-        writeto = fits.HDUList.writeto
-        def skip_dark_prep_file(hdulist, name, *args, **kwargs):
-            if str(name).endswith('_linear_dark_prep_object.fits'):
-                return
-            return writeto(hdulist, name, *args, **kwargs)
-        fits.HDUList.writeto = skip_dark_prep_file
-        try:
-            dark.prepare()
-        finally:
-            fits.HDUList.writeto = writeto
-
-        prep = dark.prepDark
-        prep.data *= 0.
-        prep.sbAndRefpix *= 0.
-        prep.zeroframe *= 0.
-        prep.zero_sbAndRefpix *= 0.
-        _dark_preps[key] = prep
-    return _dark_preps[key]
 
 def make_ramp(loc, seed=None, in_memory=False):
     """Turn the Mirage seed image for the yaml file `loc` into a linear ramp
@@ -133,8 +95,6 @@ def make_ramp(loc, seed=None, in_memory=False):
     else:
         ob.seed_image, ob.segmap, ob.seedheader = seed
 
-    dark = prepare_dark(loc)        # zeroed prepared dark, made once per uncal exposure (in memory)
-    # ob.dark_setup()
 
     runStep = {'cosmicray': 0.}
     ob.runStep = runStep
@@ -164,10 +124,9 @@ def make_ramp(loc, seed=None, in_memory=False):
         outramp, zeroframe = ob.frame_to_ramp(ob.seed_image[i]) ###adds poisson noise to seed image. Outputs ramp and zeroframe.
         outramps.append(outramp)
 
-    allramp = np.stack(outramps, axis=0)
-    frame0 = np.zeros((nint, ny, nx))
-
-    lin_outramp, lin_zeroframe, lin_sbAndRefpix = ob.add_synthetic_to_dark(allramp, dark, syn_zeroframe=frame0)
+    # the fake's ramp (no dark added) and a zero zeroframe
+    lin_outramp = np.stack(outramps, axis=0)
+    lin_zeroframe = np.zeros((nint, ny, nx))
 
     if in_memory:
         # Only the data are used when the fake is added in detector1
