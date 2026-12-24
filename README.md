@@ -2,7 +2,7 @@
 
 **GRO**up-by-group ph**O**tometry **O**f mo**V**ing obj**E**cts
 
-   In Stage 1 of the JWST/NIRCam calibration pipeline, ramp fitting assumes that each pixel's flux is constant across its non-destructive reads ("groups"). Fast-moving targets (e.g., KBOs, asteroids) break this assumption: as a source crosses a pixel, the signal per group rises and falls, and the jump-detection step flags the transit as jumps. Flagged groups are dropped from the ramp fit and broken-up integrations get little weight, so the target's brightest core pixels are suppressed. As a result, moving targets appear smeared in the rate image and lose part of their flux.
+   In Stage 1 of the JWST/NIRCam calibration pipeline, ramp fitting step assumes that each pixel's flux is constant across its non-destructive reads ("groups"). Fast-moving targets (e.g., KBOs, asteroids) break this assumption: as a source crosses a pixel, the signal per group rises and falls, and the jump-detection step flags the transit as jumps. Flagged groups are dropped from the ramp fit and broken-up integrations get little weight, so the target's brightest core pixels are suppressed. As a result, moving targets appear smeared in the rate image and lose part of their flux.
 
    **GROOVE** is a forward-modelling pipeline that recovers unbiased photometry for such targets. It injects a synthetic copy of the target next to the real one immediately after linearity correction, before dark subtraction, jump detection and ramp fitting, so that both sources go through identical detector and pipeline systematics. It then measures the cumulative aperture flux of both, group by group, directly on the calibrated ramp along a trial trajectory, bypassing slope fitting and jump flags. An MCMC fits the target's magnitude and on-sky velocity, with uncertainties.
 
@@ -150,19 +150,20 @@ anything imports mirage or jwst.
 The examples in `examples/` use exposures of program 1568 and the TNOs 2015 GK56, 2023 BX21 and 2023 BY21
 (`examples/README.md` lists which exposure each notebook is set up for). The uncal files (240 MB each) are not
 included; see `examples/README.md` to download them into `examples/jwst_uncals/`. `examples/gWCS/` has those
-exposures' gWCS, `examples/ephemeris/` a Horizons ephemeris of 2015 GK56, and `examples/notebooks/` the
-notebooks below, one pair per target.
+exposures' gWCS, and `examples/<target>/` (`2015-GK56/`, `2023-BX21/`, `2023-BY21/`) each target's pair of
+notebooks below and the figures of their runs (`figures/`); `examples/2015-GK56/ephemeris/` has Horizons ephemerides
+of 2015 GK56.
 
 ---
 
 ## Quick start
 
-1. `examples/notebooks/make_fake_inputs_<target>.ipynb` (GK56, BX21, BY21) is one step of the fit, done cell by
+1. `examples/<target>/make_fake_inputs_<target>.ipynb` (GK56, BX21, BY21) is one step of the fit, done cell by
    cell: it makes one fake target with a given rate and magnitude, runs it through Mirage and detector1 (outputs
    written to `output/sim_files/`), finds both objects, measures them up the ramp, and compares them (χ², and a
    plot of both objects' aperture sums against time). Its figures go to one PDF,
    `output/figures/<target>/inputs_figures_<target>_<uncal name>.pdf`.
-2. `examples/notebooks/make_fake_mcmc_<target>.ipynb` runs the MCMC fit and shows trace and corner plots, the
+2. `examples/<target>/make_fake_mcmc_<target>.ipynb` runs the MCMC fit and shows trace and corner plots, the
    best-fit magnitude and RA/Dec rates, and a check of the best-fit ramp against the real one. Its chain is saved
    to `output/dump/mcmc_chain_<target>_<uncal name>.h5` and its figures to one PDF,
    `output/figures/<target>/mcmc_figures_<target>_<uncal name>.pdf`. It doesn't need step 1 to be run first.
@@ -194,7 +195,7 @@ cat_file = make_fake_catalog(uncal_file, ephem_file, fake_ephems, mag=24.54)
 
 Offsets can also be given in detector pixels (`offset_unit='pixel'`, with `gwcs_file=`).
 
-The notebooks are saved without outputs; `examples/figures/<target>/` has the figures (inputs and MCMC PDFs) of
+The notebooks are saved without outputs; `examples/<target>/figures/` has the figures (inputs and MCMC PDFs) of
 runs on every exposure of each target.
 
 ---

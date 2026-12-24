@@ -69,7 +69,7 @@ def real_target_rate(ephem_file, uncal_file):
     """RA and Dec rates of the real target in arcsec/hour on the sky (RA rate multiplied by cos(Dec)), at
     DATE-BEG rounded to the closest minute (as make_fake_ephemeris' base time): Horizons' dRA*cosD and
     d(DEC)/dt columns of that ephemeris row (columns 10 and 11, written by get_horizons_ephemeris).
-    An ephemeris without these columns (e.g. examples/ephemeris/GK56_ephem.txt): the change in position from that row
+    An ephemeris without these columns (e.g. examples/2015-GK56/ephemeris/GK56_ephem.txt): the change in position from that row
     to the row 1 hour later, with the RA change multiplied by cos(Dec)."""
     _, col_line = read_ephemeris_lines(ephem_file)
     data = np.loadtxt(ephem_file, skiprows=col_line + 2, dtype='str', delimiter=None)

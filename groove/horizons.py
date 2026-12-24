@@ -6,7 +6,7 @@ in the order of the rows below) and the '*****' line under it, then one row per 
 (date, time, RA h m s, Dec d m s, APmag, RA rate, Dec rate) and nothing after the last row. The rates are Horizons'
 'dRA*cosD d(DEC)/dt' columns, in arcsec/hour: the RA rate is multiplied by cos(Dec) (the rate on the sky), and
 Horizons gives them in the apparent (true equator and equinox of date) frame. They come after APmag, so APmag stays the
-9th column, as in older ephemeris files without rates (e.g. examples/ephemeris/GK56_ephem.txt).
+9th column, as in older ephemeris files without rates (e.g. examples/2015-GK56/ephemeris/GK56_ephem.txt).
 
 The ephemeris is relative to JWST (Horizons observer '500@-170': JWST's centre), in 1-minute steps, from 2 days
 before DATE-BEG to 2 days after DATE-END of the uncal file (whole minutes).

@@ -50,7 +50,7 @@ def get_cutout(data, x, y, size=5):
 def check_tno_position(ramp_file, targets, integ=1, group=None, size=6, plot=False, zscale=False,
                        header_file=None, save_file=None, title=None, return_fig=False):
     """targets: {name: (x, y)}, only (x, y) positions: an approximate start position for each source in 0-based full-frame pixels
-    (e.g. targ_xy in examples/notebooks/make_fake_inputs_GK56.ipynb); for a cutout ramp it is shifted to the cutout's pixels with
+    (e.g. targ_xy in examples/2015-GK56/make_fake_inputs_GK56.ipynb); for a cutout ramp it is shifted to the cutout's pixels with
     SUBSTRT1/SUBSTRT2. Prints, and returns, {name: (start x, start y, centroid x, centroid y)}, all in
     ramp_file's pixels.
     ramp_file: a ramp.fits path, or an in-memory RampModel; for a RampModel SUBSTRT1/SUBSTRT2 are read from
