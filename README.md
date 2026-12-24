@@ -2,6 +2,11 @@
 
 **GRO**up-by-group ph**O**tometry **O**f mo**V**ing obj**E**cts
 
+   In Stage 1 of the JWST/NIRCam calibration pipeline, ramp fitting assumes that each pixel's flux is constant across its non-destructive reads ("groups"). Fast-moving targets (e.g., KBOs, asteroids) break this assumption: as a source crosses a pixel, the signal per group rises and falls, and the jump-detection step flags the transit as jumps. Flagged groups are dropped from the ramp fit and broken-up integrations get little weight, so the target's brightest core pixels are suppressed. As a result, moving targets appear smeared in the rate image and lose part of their flux.
+
+   **GROOVE** is a forward-modelling pipeline that recovers unbiased photometry for such targets. It injects a synthetic copy of the target next to the real one immediately after linearity correction, before dark subtraction, jump detection and ramp fitting, so that both sources go through identical detector and pipeline systematics. It then measures the cumulative aperture flux of both, group by group, directly on the calibrated ramp along a trial trajectory, bypassing slope fitting and jump flags. An MCMC fits the target's magnitude and on-sky velocity, with uncertainties.
+
+---
 > **Disclaimer in the use of agentic AI**
 >
 > The development of this software made use of agentic AI (Claude - Opus 5.5 by Anthropic). The authors
@@ -11,16 +16,6 @@
 > AI-assisted changes were reviewed and tested by the authors. The core code of this pipeline was first
 > developed for the image implantation step described in
 > [Eduardo et al. (2026)](https://doi.org/10.3847/1538-3881/ae907f).
-
-GROOVE measures the brightness and rate of motion of a moving point source (e.g. a trans-Neptunian
-object) in a JWST NIRCam exposure, directly from the up-the-ramp data. A simulated copy of the object
-is implanted into the real exposure and fitted until its group-by-group photometry matches the real
-object's.
-
-> **Status:** research code, tested on NIRCam short-wavelength full-frame imaging
-> (NRCB2, F150W2/CLEAR). TODO: list other configurations as they are tested.
-
----
 
 ## How it works
 
@@ -276,26 +271,6 @@ original files are © AURA, BSD-3-Clause; their license notices are in `groove/p
 
 ---
 
-## Citation
-
-If you use GROOVE, please cite: TODO (GROOVE paper / Zenodo DOI).
-
-The core code of GROOVE was first developed for the image implantation step described in:
-
-> Eduardo, M. R., Morgan, A. N., Fraser, W. C., Trilling, D. E., Bernstein, G. M., Stansberry, J. A.,
-> Hilbert, B., Holman, M. J., Grundy, W. M., Storer, T. L., & Napier, K. J. 2026,
-> *The Luminosity Function of Ultrafaint Trans-Neptunian Objects Detected by JWST*,
-> AJ, 172, 187. [doi:10.3847/1538-3881/ae907f](https://doi.org/10.3847/1538-3881/ae907f)
-
-GROOVE builds on [Mirage](https://github.com/spacetelescope/mirage),
-the [JWST calibration pipeline](https://github.com/spacetelescope/jwst),
-[STPSF](https://github.com/spacetelescope/stpsf) and [emcee](https://emcee.readthedocs.io); please
-cite them as well.
-
-## License
-
-TODO. The modified Mirage and jwst files keep their original BSD-3-Clause license.
-
 ## Contact
 
-TODO
+Marielle Eduardo - meduardo@uvic.ca
