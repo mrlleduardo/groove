@@ -45,10 +45,12 @@ For one exposure (`*_uncal.fits`) and a real target in it (any small body JPL Ho
    `centroid_2dg` on a 6 × 6 px stamp (the target's search starts at `targ_xy`; the fake's at its
    ephemeris position at the exposure start through the exposure's gWCS, where Mirage places it). Their
    3 × 3 px apertures are then moved to every group of the integrations used (`use_integs`), both at the
-   trial rate. In each group the aperture sum minus the local background (annulus median) is measured,
-   with error err = sqrt(`sky_sigma`² + raw aperture sum). `sky_sigma` is the scatter of the aperture sum
-   on empty sky, measured in every group at 50 random source-free positions (sources and GROUPDQ-flagged
-   pixels masked).
+   trial rate. Group 1 is subtracted from every group of every integration, pixel by pixel (for both
+   objects), and left out. In each group from 2 on, the aperture sum minus the local background (median of
+   a rectangular annulus 4 to 6 times the aperture's side) is measured, with error
+   err = sqrt(`sky_sigma_sub`² + raw aperture sum). `sky_sigma_sub` is the scatter of the aperture sum
+   on empty sky, with group 1 subtracted, measured in every group at 50 random source-free positions
+   (sources and GROUPDQ-flagged pixels masked).
 6. **Fit (emcee).** An MCMC samples (`trial_ra_rate`, `trial_dec_rate`, `trial_mag`), with flat priors.
    Each trial re-simulates the fake (steps 2–5) and compares its aperture sums with the real target's,
    group by group, over all the integrations used, with the log-likelihood

@@ -55,8 +55,8 @@ def aperture_sum(data, centroid, size, aperture_type="rectangular", theta=0.0, s
             w = h = size
 
         aperture = RectangularAperture(centroid, w=w, h=h, theta=theta)
-        annulus_aperture = RectangularAnnulus(centroid, w_in=w * 2, w_out=w * 4,
-                                              h_in=h * 2, h_out=h * 4, theta=theta)
+        annulus_aperture = RectangularAnnulus(centroid, w_in=w * 4, w_out=w * 6,
+                                              h_in=h * 4, h_out=h * 6, theta=theta)
     else:
         raise ValueError("aperture_type must be 'circular' or 'rectangular'")
 
