@@ -274,4 +274,4 @@ original files are © AURA, BSD-3-Clause; their license notices are in `groove/p
 
 ## Contact
 
-Marielle Eduardo - meduardo@uvic.ca
+Marielle Eduardo - eduardomarielle@gmail.com

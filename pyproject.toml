@@ -7,6 +7,7 @@ name = "groove"
 version = "0.1.0"
 description = "GROup-by-group phOtometry Of moVing objEcts: up-the-ramp photometry of moving targets in JWST NIRCam data"
 readme = "README.md"
+license = {file = "LICENSE"}     # BSD-3-Clause; the modified Mirage/jwst files in groove/patched/ keep their own BSD-3-Clause notices
 requires-python = ">=3.12"
 # Mirage 2.5.0 is installed separately, without its dependencies (see README.md):
 #   pip install --no-deps git+https://github.com/spacetelescope/mirage.git@e00895ff8bc17d6fee3789df88a3770807ec696d
